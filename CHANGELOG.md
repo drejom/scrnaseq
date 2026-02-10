@@ -3,6 +3,12 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## drejom fork patch (on top of v4.2.0)
+
+### Features
+
+- Add `min_assignment_confidence` samplesheet column for CMO demultiplexing to override Cell Ranger's default confidence threshold (0.9) on a per-sample basis, for `feature_type=cmo` rows in the input samplesheet. Not present in canonical nf-core/scrnaseq. Maintained by [drejom/scrnaseq](https://github.com/drejom/scrnaseq) for [haemProcessR](https://github.com/drejom/haemProcessR).
+
 ## v4.2.0 - 2026-07-03
 
 ### Features

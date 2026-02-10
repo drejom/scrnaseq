@@ -302,6 +302,13 @@ The `--cellranger_multi_barcodes` samplesheet is validated before Cell Ranger ru
 - When working with **Cell Multiplexing Oligos (CMOs)**, a reference file can to be provided via `--gex_cmo_set`. The
   default reference file, as well as a description how to write a custom one, are [available from the 10x documentation](https://www.10xgenomics.com/support/software/cell-ranger/latest/analysis/running-pipelines/cr-3p-multi#cmo-ref). By default, the Cell Ranger's default CMO-set.
 
+- **CMO demultiplexing confidence**: By default, Cell Ranger uses a confidence threshold of 0.9 for assigning cells to
+  samples during CMO demultiplexing. You can override this per-sample by adding a `min_assignment_confidence` column
+  to your **input samplesheet** (not the barcode samplesheet) for rows with `feature_type=cmo`. Lower values (e.g., 0.6)
+  will assign more cells but may increase the risk of mis-assignment. See the
+  [Cell Ranger documentation](https://www.10xgenomics.com/support/software/cell-ranger/latest/analysis/running-pipelines/cr-3p-multi#cmo-algorithms)
+  for details on the demultiplexing algorithm.
+
 - When working with **Feature barcoding (antibody capture)**, a reference file needs to be provided via `--fb_reference`.
   It relates each "feature" to the corresponding barcode sequence. The structure of this file is described in
   the [cellranger documentation](https://www.10xgenomics.com/support/software/cell-ranger/latest/analysis/running-pipelines/cr-feature-bc-analysis#feature-ref). E.g. [testing fb reference](../assets/fb_reference.csv)

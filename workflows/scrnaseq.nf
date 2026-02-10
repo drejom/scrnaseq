@@ -229,6 +229,13 @@ workflow SCRNASEQ {
                 parsed_meta.options['chemistry'] = protocol_config['protocol']
             }
 
+            // add CMO options from samplesheet for cellranger multi demultiplexing
+            if (meta.feature_type.toString() == 'cmo') {
+                if (meta.min_assignment_confidence) {
+                    parsed_meta.options['min-assignment-confidence'] = meta.min_assignment_confidence
+                }
+            }
+
             [ parsed_meta.id , parsed_meta ]
         }
         .groupTuple( by: 0 )
