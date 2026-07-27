@@ -30,11 +30,20 @@ process CELLBENDER_REMOVEBACKGROUND {
         prefix = task.ext.prefix ?: "${meta.id}"
         args = task.ext.args ?: ""
         use_gpu = task.ext.use_gpu ? "--cuda" : ""
+        // --estimator-multiple-cpu parallelises the MCKP estimator across a
+        // ProcessPoolExecutor, which can deadlock indefinitely on larger inputs:
+        // the pool repeatedly pickles large COO sparse matrices to spawned
+        // workers, and under that pressure the run hangs at "Computing the
+        // output in asynchronous chunks in parallel..." with no error, workers
+        // blocked on IPC. See broadinstitute/CellBender#362. Previously this
+        // flag was passed unconditionally with no way to disable it, so an
+        // affected sample could not be completed at any walltime. Now opt-in.
+        estimator_multiple_cpu = task.ext.estimator_multiple_cpu ? "--estimator-multiple-cpu" : ""
         """
         TMPDIR=. cellbender remove-background \
             ${args} \
             --cpu-threads ${task.cpus} \
-            --estimator-multiple-cpu \
+            ${estimator_multiple_cpu} \
             ${use_gpu} \
             --input ${h5ad} \
             --output ${prefix}.h5
