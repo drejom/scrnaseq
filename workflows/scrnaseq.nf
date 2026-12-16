@@ -46,6 +46,7 @@ workflow SCRNASEQ {
     ch_multiqc_files = channel.empty()
     ch_versions      = channel.empty()
     ch_mtx_matrices  = channel.empty()
+    ch_cellranger_out = channel.empty() // fork patch: Cell Ranger outs, for CellBender's expected-cells prior
 
     protocol_config = Utils.getProtocol(workflow, log, params.aligner, params.protocol)
     if (protocol_config['protocol'] == 'auto' && params.aligner !in ["cellranger", "cellrangerarc", "cellrangermulti"]) {
@@ -189,6 +190,7 @@ workflow SCRNASEQ {
             protocol_config['protocol']
         )
         ch_mtx_matrices = ch_mtx_matrices.mix( CELLRANGER_ALIGN.out.cellranger_matrices_raw, CELLRANGER_ALIGN.out.cellranger_matrices_filtered )
+        ch_cellranger_out = CELLRANGER_ALIGN.out.cellranger_out
         ch_multiqc_files = ch_multiqc_files.mix(CELLRANGER_ALIGN.out.cellranger_out.map {
             _meta, outs -> outs.findAll{ summary -> summary.name == "web_summary.html"}
         })
@@ -280,6 +282,7 @@ workflow SCRNASEQ {
             _meta, outs -> outs.findAll{ it -> it.name == "web_summary.html" }
         })
         ch_mtx_matrices = ch_mtx_matrices.mix( CELLRANGER_MULTI_ALIGN.out.cellrangermulti_mtx_raw, CELLRANGER_MULTI_ALIGN.out.cellrangermulti_mtx_filtered )
+        ch_cellranger_out = CELLRANGER_MULTI_ALIGN.out.cellrangermulti_out
 
     }
 
@@ -300,11 +303,24 @@ workflow SCRNASEQ {
     //
     if ( !params.skip_cellbender && !(params.aligner in ['cellrangerarc']) ) {
         // module should only run on the raw matrices thus, filter-out the filtered result of the aligners that can produce it
-        H5AD_REMOVEBACKGROUND_BARCODES_CELLBENDER_ANNDATA (
-            ch_h5ads
-                .filter { meta, _mtx_files -> meta.input_type == 'raw' }
-                .map { meta, mtx_files -> [ meta + [input_type: 'cellbender_filter'], mtx_files ]} // to avoid name collision
-        )
+        ch_cellbender_in = ch_h5ads
+            .filter { meta, _mtx_files -> meta.input_type == 'raw' }
+            .map { meta, mtx_files -> [ meta + [input_type: 'cellbender_filter'], mtx_files ]} // to avoid name collision
+
+        // Fork patch: give every Cell Ranger raw matrix its library's
+        // metrics_summary.csv, from which CELLBENDER_REMOVEBACKGROUND reads the
+        // expected-cells prior at run time. A raw matrix with no metrics file
+        // stops the run here rather than letting CellBender choose its own
+        // prior. Other aligners have no Cell Ranger estimate and pass [] (no
+        // prior, as upstream). Only CellBender's inputs change, so Cell Ranger
+        // and MTX_TO_H5AD keep their task hashes and resume from cache.
+        if (params.aligner in ['cellranger', 'cellrangermulti']) {
+            ch_cellbender_in = with_cellranger_metrics(ch_cellbender_in, ch_cellranger_out)
+        } else {
+            ch_cellbender_in = ch_cellbender_in.map { meta, h5ad -> [ meta, h5ad, [] ] }
+        }
+
+        H5AD_REMOVEBACKGROUND_BARCODES_CELLBENDER_ANNDATA ( ch_cellbender_in )
         ch_h5ads = ch_h5ads.mix(
             H5AD_REMOVEBACKGROUND_BARCODES_CELLBENDER_ANNDATA.out.h5ad
         )
@@ -382,4 +398,52 @@ workflow SCRNASEQ {
     emit:
     multiqc_report = ch_multiqc_report           // channel: [ path(multiqc_report.html) ]
     versions       = ch_versions                 // channel: [ path(versions.yml) ]
+}
+
+//
+// Fork patch: attach Cell Ranger's metrics_summary.csv to each raw matrix bound
+// for CellBender. [ meta, h5ad ] -> [ meta, h5ad, metrics_summary.csv ].
+// A raw matrix with no matching metrics file is an error, never a silent
+// "no prior". Metrics for a demultiplexed sample that has no raw matrix of its
+// own (CMO multiplexing) are dropped: nothing runs CellBender on them.
+//
+def with_cellranger_metrics(ch_raw_h5ad, ch_cellranger_out) {
+    return ch_raw_h5ad
+        .map { meta, h5ad -> [ meta.id, meta, h5ad ] }
+        .join( cellranger_metrics_by_id(ch_cellranger_out), remainder: true )
+        .filter { row -> row[1] != null }
+        .map { id, meta, h5ad, metrics ->
+            if (!metrics) {
+                error("CellBender ${id}: no Cell Ranger metrics_summary.csv matches this raw matrix, so there is no expected-cells prior. Refusing to let CellBender choose its own.")
+            }
+            [ meta, h5ad, metrics ]
+        }
+}
+
+//
+// Fork patch: key each Cell Ranger metrics_summary.csv by the meta.id its raw
+// matrix carries, for CellBender's expected-cells prior.
+//
+// count: one <id>/outs/metrics_summary.csv per library, keyed by the library.
+// multi: per_sample_outs/<sample>/metrics_summary.csv. Every one of them carries
+// the parent GEX library's row, so the library-level raw matrix (meta.id = the
+// library) takes the first; a demultiplexed raw matrix (meta.id = the sample,
+// as parse_demultiplexed_output_channels() renames it) takes its own sample's
+// file, whose library row is the same.
+//
+// Emits: [ id, metrics_summary.csv ]
+//
+def cellranger_metrics_by_id(ch_cellranger_out) {
+    return ch_cellranger_out.flatMap { meta, outs ->
+        def metrics    = [outs].flatten().findAll { f -> f.name == 'metrics_summary.csv' }
+        def per_sample = metrics.findAll { f -> f.toString().contains('/per_sample_outs/') }.sort { f -> f.toString() }
+        if (per_sample) {
+            def by_sample = per_sample.collect { f -> [ f.toString().split('/per_sample_outs/')[1].split('/')[0], f ] }
+            return [ [ meta.id, per_sample[0] ] ] + by_sample.findAll { sample_id, _f -> sample_id != meta.id }
+        }
+        if (metrics.size() != 1) {
+            error("Cell Ranger output for ${meta.id} has ${metrics.size()} metrics_summary.csv files; CellBender's expected-cells prior needs exactly one.")
+        }
+        return [ [ meta.id, metrics[0] ] ]
+    }
 }

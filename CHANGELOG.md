@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Features
 
 - Add `min_assignment_confidence` samplesheet column for CMO demultiplexing to override Cell Ranger's default confidence threshold (0.9) on a per-sample basis, for `feature_type=cmo` rows in the input samplesheet. Not present in canonical nf-core/scrnaseq. Maintained by [drejom/scrnaseq](https://github.com/drejom/scrnaseq) for [haemProcessR](https://github.com/drejom/haemProcessR).
+- For `--aligner cellranger` and `cellrangermulti`, CellBender now gets Cell Ranger's cell estimate as its prior: `--expected-cells` is Cell Ranger's estimate (count: `Estimated Number of Cells`; multi: the parent GEX library's `Estimated number of cells`/`Cells` row) and `--total-droplets-included` is 3x that, read from `metrics_summary.csv` when the task runs. A Cell Ranger raw matrix with no usable estimate fails the run; there is no fallback. Other aligners are unchanged. Mirrors DCD.umass_kent.2025 `run_cellbender_library()`. `CELLBENDER_REMOVEBACKGROUND` gains a third input, `path(cellranger_metrics)` (`[]` for none).
 
 ## v4.2.0 - 2026-07-03
 

@@ -13,7 +13,9 @@ input:
       description: |
         The input channel containing the unfiltered AnnData file to process
         and remove background noise and empty droplets
-        Structure: [ val(meta), path(h5ad) ]
+        Structure: [ val(meta), path(h5ad), path(cellranger_metrics) ]
+        cellranger_metrics is the fork's addition: Cell Ranger's
+        metrics_summary.csv, or [] for aligners without one.
       pattern: "*.h5ad"
 output:
   - h5ad:

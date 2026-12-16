@@ -17,7 +17,8 @@ nextflow_workflow {
                 """
                 input[0] = channel.of([
                     [ id:'test' ], // meta map
-                    file(params.modules_testdata_base_path + 'genomics/homo_sapiens/scrnaseq/h5ad/SRR28679759_raw_matrix.h5ad', checkIfExists: true)
+                    file(params.modules_testdata_base_path + 'genomics/homo_sapiens/scrnaseq/h5ad/SRR28679759_raw_matrix.h5ad', checkIfExists: true),
+                    [] // cellranger_metrics: none, so CellBender keeps its own prior (fork patch)
                 ])
                 """
             }
@@ -37,7 +38,8 @@ nextflow_workflow {
                 """
                 input[0] = channel.value([
                     [ id:'test' ], // meta map
-                    file(params.modules_testdata_base_path + 'genomics/homo_sapiens/scrnaseq/h5ad/SRR28679759_raw_matrix.h5ad', checkIfExists: true)
+                    file(params.modules_testdata_base_path + 'genomics/homo_sapiens/scrnaseq/h5ad/SRR28679759_raw_matrix.h5ad', checkIfExists: true),
+                    [] // cellranger_metrics: none, so CellBender keeps its own prior (fork patch)
                 ])
                 """
             }

@@ -26,6 +26,15 @@ input:
         description: AnnData file containing unfiltered data (with empty droplets)
         pattern: "*.h5ad"
         ontologies: []
+    - cellranger_metrics:
+        type: file
+        description: |
+          Fork patch. Cell Ranger metrics_summary.csv for the library (count's
+          wide file, or a multi per_sample_outs long file). Its cell estimate is
+          passed as --expected-cells, and 3x it as --total-droplets-included.
+          Pass [] for aligners without one: CellBender then keeps its own prior.
+        pattern: "metrics_summary.csv"
+        ontologies: []
 output:
   h5:
     - - meta:
