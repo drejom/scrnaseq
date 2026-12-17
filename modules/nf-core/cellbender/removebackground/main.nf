@@ -43,8 +43,13 @@ process CELLBENDER_REMOVEBACKGROUND {
         estimator_multiple_cpu = task.ext.estimator_multiple_cpu ? "--estimator-multiple-cpu" : ""
         // Cell Ranger's cell estimate as CellBender's prior, mirroring
         // DCD.umass_kent.2025 R/processing_tenx.R run_cellbender_library():
-        // --expected-cells = Cell Ranger's estimate, --total-droplets-included =
-        // 3x that, one rule for every library. Upstream passed neither, so
+        // --expected-cells = Cell Ranger's estimate, one rule for every library.
+        // The droplet window (--total-droplets-included) is left to CellBender:
+        // DCD's 3x-expected window gave GSE324668 SRX32451795 (GEM-X snRNA, empty
+        // prior 4 UMI) an 82,065-droplet window ending at 4 UMI, below
+        // CellBender's 5-UMI low-count threshold, so it had no empties and
+        // crashed (ZeroDivisionError). CellBender's own window ran on all 114
+        // wave-1 libraries. (User, 2026-12-17; haemProcessR ADR-0034.) Upstream passed neither, so
         // CellBender picked its own prior from the barcode-rank curve and could
         // call empty droplets cells: GSE343640 SRX34779705 had 8,560 Cell
         // Ranger cells, a CellBender expected_cells of 33,149, and 66,340 cells
@@ -84,9 +89,9 @@ process CELLBENDER_REMOVEBACKGROUND {
         print(n)
         PYEOF
         )
-        echo "CellBender ${meta.id}: expected_cells=\$EXP, total_droplets=\$((EXP * 3)) (Cell Ranger ${cellranger_metrics}, read at run time)" >&2
+        echo "CellBender ${meta.id}: expected_cells=\$EXP (Cell Ranger ${cellranger_metrics}, read at run time); droplet window chosen by CellBender" >&2
         """ : ""
-        expected_cells = cellranger_metrics ? "--expected-cells \$EXP --total-droplets-included \$((EXP * 3))" : ""
+        expected_cells = cellranger_metrics ? "--expected-cells \$EXP" : ""
         """
         ${cellranger_prior}
         TMPDIR=. cellbender remove-background \
